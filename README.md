@@ -41,6 +41,7 @@ DELETE /students/{id} → Delete student
 ##PROGRAM CODE
 
 ### pom.xml
+```
 <dependencies>
     <!-- Spring Boot Web -->
     <dependency>
@@ -61,6 +62,7 @@ DELETE /students/{id} → Delete student
         <scope>runtime</scope>
     </dependency>
 </dependencies>
+```
  ### application.properties
 
 spring.datasource.url=jdbc:h2:mem:testdb
@@ -70,98 +72,218 @@ spring.datasource.password=
 spring.jpa.hibernate.ddl-auto=update
 spring.h2.console.enabled=true
 ### Student.java
-package com.example.demo.model;
+```
+package com.example.studentdemo;
+
 import jakarta.persistence.*;
+
 @Entity
+@Table(name = "students")
 public class Student {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
     private String name;
     private String department;
-    private int age;
-    // Getters and Setters
-    public Long getId() { return id; }
+    private String email;
 
-    public void setId(Long id) { this.id = id; }
+    public Student() {
+    }
 
-    public String getName() { return name; }
+    public Student(String name, String department, String email) {
+        this.name = name;
+        this.department = department;
+        this.email = email;
+    }
 
-    public void setName(String name) { this.name = name; }
+    public Long getId() {
+        return id;
+    }
 
-    public String getDepartment() { return department; }
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-    public void setDepartment(String department) { this.department = department; }
+    public String getName() {
+        return name;
+    }
 
-    public int getAge() { return age; }
+    public void setName(String name) {
+        this.name = name;
+    }
 
-    public void setAge(int age) { this.age = age; }
+    public String getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(String department) {
+        this.department = department;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
 }
+}
+```
 ### StudentRepository.java
-package com.example.demo.repository;
+```
+package com.example.studentdemo;
 
-import com.example.demo.model.Student;
 import org.springframework.data.jpa.repository.JpaRepository;
+import com.example.studentdemo.Student;
 
-public interface StudentRepository extends JpaRepository<Student, Long> {
+public interface StudentRepository
+        extends JpaRepository<Student, Long> {
+
 }
+```
 ### StudentController.java
-package com.example.demo.controller;
-
-import com.example.demo.model.Student;
-import com.example.demo.repository.StudentRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+```
+package com.example.studentdemo;
 
 import java.util.List;
-import java.util.Optional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+import com.example.studentdemo.Student;
+import com.example.studentdemo.StudentService;
 
 @RestController
 @RequestMapping("/students")
 public class StudentController {
 
-    @Autowired
-    private StudentRepository studentRepository;
+    private final StudentService service;
 
+    public StudentController(StudentService service) {
+        this.service = service;
+    }
+
+    // CREATE
     @PostMapping
     public Student addStudent(@RequestBody Student student) {
-        return studentRepository.save(student);
+        return service.addStudent(student);
     }
 
+    // READ ALL
     @GetMapping
     public List<Student> getAllStudents() {
-        return studentRepository.findAll();
+        return service.getAllStudents();
     }
 
+    // READ BY ID
     @GetMapping("/{id}")
-    public Optional<Student> getStudent(@PathVariable Long id) {
-        return studentRepository.findById(id);
+    public ResponseEntity<Student> getStudentById(@PathVariable Long id) {
+        Student student = service.getStudentById(id);
+
+        if (student == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(student);
     }
 
+    // UPDATE
     @PutMapping("/{id}")
-    public Student updateStudent(@PathVariable Long id, @RequestBody Student studentDetails) {
-        Student student = studentRepository.findById(id).orElseThrow();
-        student.setName(studentDetails.getName());
-        student.setAge(studentDetails.getAge());
-        student.setDepartment(studentDetails.getDepartment());
-        return studentRepository.save(student);
+    public ResponseEntity<Student> updateStudent(
+            @PathVariable Long id,
+            @RequestBody Student student) {
+
+        Student updated = service.updateStudent(id, student);
+
+        if (updated == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(updated);
     }
 
+    // DELETE
     @DeleteMapping("/{id}")
-    public String deleteStudent(@PathVariable Long id) {
-        studentRepository.deleteById(id);
-        return "Student with ID " + id + " deleted successfully!";
+    public ResponseEntity<String> deleteStudent(@PathVariable Long id) {
+        service.deleteStudent(id);
+        return ResponseEntity.ok("Student deleted successfully");
     }
 }
+```
 ### DemoApplication.java
-package com.example.demo;
+```
+package com.example.studentdemo;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class DemoApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(DemoApplication.class, args);
+public class StudentdemoApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(StudentdemoApplication.class, args);
+	}
+
+}
+```
+### StudentService.java
+```
+package com.example.studentdemo;
+
+import java.util.List;
+import org.springframework.stereotype.Service;
+import com.example.studentdemo.Student;
+import com.example.studentdemo.StudentRepository;
+
+@Service
+public class StudentService {
+
+    private final StudentRepository repository;
+
+    public StudentService(StudentRepository repository) {
+        this.repository = repository;
+    }
+
+    // Create student
+    public Student addStudent(Student student) {
+        return repository.save(student);
+    }
+
+    // Get all students
+    public List<Student> getAllStudents() {
+        return repository.findAll();
+    }
+
+    // Get student by ID
+    public Student getStudentById(Long id) {
+        return repository.findById(id).orElse(null);
+    }
+
+    // Update student
+    public Student updateStudent(Long id, Student student) {
+        Student existing = repository.findById(id).orElse(null);
+
+        if (existing != null) {
+            existing.setName(student.getName());
+            existing.setDepartment(student.getDepartment());
+            existing.setEmail(student.getEmail());
+
+            return repository.save(existing);
+        }
+
+        return null;
+    }
+
+    // Delete student
+    public void deleteStudent(Long id) {
+        repository.deleteById(id);
     }
 }
+```
+## Output
+<img width="1917" height="1078" alt="image" src="https://github.com/user-attachments/assets/5b08d49e-c0de-4a60-8c25-18ac7245871f" />
+
+<img width="1917" height="960" alt="image" src="https://github.com/user-attachments/assets/fee37e20-36c9-4a73-b77f-f4f58c6b32d3" />
+
